@@ -17,13 +17,15 @@ def verify_q1():
         "A": 1 - sp.cos(x),
         "B": sp.ln(1 + x**2) + x**3,
         "C": sp.tan(x) - sp.sin(x),
-        "D": sp.exp(x) - 1 - x,
+        "D": (sp.exp(x) - 1 - x) / 2,
     }
     ratios = {k: sp.limit(v / x**2, x, 0) for k, v in opts.items()}
     assert ratios["B"] == 1
     assert ratios["A"] == sp.Rational(1, 2)
     assert ratios["C"] == 0
-    assert ratios["D"] == sp.Rational(1, 2)
+    assert ratios["D"] == sp.Rational(1, 4)
+    assert len(set(ratios.values())) == 4, f"Equivalent distractors: {ratios}"
+    assert sum(value == 1 for value in ratios.values()) == 1
     print(f"[Q1 PASS] ratios wrt x^2: {ratios}")
 
 

@@ -11,16 +11,25 @@ import sympy as sp
 x, t, a, b = sp.symbols("x t a b", real=True)
 
 
+def assert_equivalent_options(opts, target, variable, correct):
+    """Require a unique correct choice and pairwise distinct asymptotic heads."""
+    assert len(opts) == 4
+    heads = [sp.simplify(value.as_leading_term(variable)) for value in opts.values()]
+    assert len(set(heads)) == 4, f"Equivalent distractors found: {opts}"
+    ratios = {key: sp.limit(value / target, variable, 0) for key, value in opts.items()}
+    assert [key for key, value in ratios.items() if value == 1] == [correct]
+    return ratios
+
+
 def verify_mcq_example():
     """Verify unique correct answer AND ensure all 4 options are mathematically distinct."""
     opts = {
-        "A": sp.limit((1 - sp.cos(x)) / x**2, x, 0),
-        "B": sp.limit((sp.ln(1 + x**2) + x**3) / x**2, x, 0),
-        "C": sp.limit((sp.tan(x) - sp.sin(x)) / x**2, x, 0),
-        "D": sp.limit((sp.exp(x) - 1 - x) / (2 * x**2), x, 0),
+        "A": 1 - sp.cos(x),
+        "B": sp.ln(1 + x**2) + x**3,
+        "C": sp.tan(x) - sp.sin(x),
+        "D": (sp.exp(x) - 1 - x) / 2,
     }
-    assert opts["B"] == 1
-    assert len(set(opts.values())) == 4, f"Duplicate option values found: {opts}"
+    assert_equivalent_options(opts, x**2, x, "B")
 
 
 def verify_integral_example():

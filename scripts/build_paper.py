@@ -44,9 +44,11 @@ def validate_meta(meta: dict) -> None:
             raise ValueError("question_scores must be a non-empty list")
         if sum(scores) != meta["total_score"]:
             raise ValueError(f"Sum of question_scores ({sum(scores)}) != total_score ({meta['total_score']})")
+        if "question_count" in meta and meta["question_count"] != len(scores):
+            raise ValueError("exam question_count must match the number of question_scores")
     else:
         qcount = meta.get("question_count")
-        if not isinstance(qcount, int) or qcount < 1:
+        if type(qcount) is not int or qcount < 1:
             raise ValueError("drill mode meta.json requires integer question_count >= 1")
 
 
@@ -54,22 +56,53 @@ def paper_stem(meta: dict) -> str:
     return f"{meta['id']}_{meta['timestamp']}_[{meta['difficulty']}]_{meta['title']}"
 
 
-def build_one(paper_dir: Path, run_verify: bool = True, preview_dir: Path | None = None) -> None:
+def validate_question_numbers(paper_dir: Path, meta: dict) -> None:
+    """Require explicit top-level question numbers in both Typst sources."""
+    count = meta["question_count"] if meta["paper_mode"] == "drill" else len(meta["question_scores"])
+    expected = list(range(1, count + 1))
+    pattern = re.compile(r"^\s*\*(?:第\s+(\d+)\s+题|(\d+)\.(?:\*|（))", re.M)
+    for name in ("试卷.typ", "答案与解析.typ"):
+        source = (paper_dir / name).read_text(encoding="utf-8")
+        numbers = [int(a or b) for a, b in pattern.findall(source)]
+        if numbers != expected:
+            raise ValueError(f"{name}: expected consecutive question numbers 1..{count}, got {numbers}")
+        declared = re.search(r"\bquestion_count:\s*(\d+)\s*[,)]", source)
+        if declared is None and (name == "试卷.typ" or meta["paper_mode"] == "drill"):
+            raise ValueError(f"{name}: explicitly pass question_count to the document template")
+        if declared and int(declared[1]) != count:
+            raise ValueError(f"{name}: question_count {declared[1]} != actual/metadata count {count}")
+
+
+def run_verification(verify_script: Path, timeout: float) -> None:
+    if timeout <= 0:
+        raise ValueError("Verification timeout must be positive")
+    if not verify_script.exists():
+        raise FileNotFoundError(f"Missing verify.py in {verify_script.parent}")
+    try:
+        subprocess.run([sys.executable, str(verify_script)], check=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(
+            f"Formal verification timed out after {timeout:g}s: {verify_script.parent.name}. "
+            "Use algebraic cancellation/series for repeated limit families, or increase --verify-timeout."
+        ) from exc
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"Formal verification failed for {verify_script.parent.name} (exit code {exc.returncode})") from exc
+
+
+def build_one(paper_dir: Path, run_verify: bool = True, preview_dir: Path | None = None,
+              verify_timeout: float = 120) -> None:
     meta_path = paper_dir / "meta.json"
     if not meta_path.exists():
         raise FileNotFoundError(f"Missing meta.json in {paper_dir}")
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     validate_meta(meta)
+    validate_question_numbers(paper_dir, meta)
 
     verify_script = paper_dir / "verify.py"
     if run_verify:
-        if not verify_script.exists():
-            raise FileNotFoundError(f"Missing verify.py in {paper_dir}")
         print(f"[{meta['id']}] Running formal verification: {verify_script.name}")
-        res = subprocess.run([sys.executable, str(verify_script)], check=False)
-        if res.returncode != 0:
-            raise RuntimeError(f"Formal verification failed for {meta['id']} (exit code {res.returncode})")
+        run_verification(verify_script, verify_timeout)
 
     PAPERS_DIR.mkdir(parents=True, exist_ok=True)
     stem = paper_stem(meta)
@@ -113,12 +146,13 @@ def main() -> int:
     parser.add_argument("--all", action="store_true", help="Build all papers under src/")
     parser.add_argument("--skip-verify", action="store_true", help="Skip running verify.py")
     parser.add_argument("--preview-dir", help="Optional directory to export PNG previews")
+    parser.add_argument("--verify-timeout", type=float, default=120, help="Verification timeout per paper in seconds (default: 120)")
     args = parser.parse_args()
 
     dirs = find_paper_dirs(args.paper, args.all)
     preview_dir = Path(args.preview_dir) if args.preview_dir else None
     for d in dirs:
-        build_one(d, run_verify=not args.skip_verify, preview_dir=preview_dir)
+        build_one(d, run_verify=not args.skip_verify, preview_dir=preview_dir, verify_timeout=args.verify_timeout)
     return 0
 
 

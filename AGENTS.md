@@ -15,6 +15,14 @@
 5. **源码与产物物理隔离**：`papers/` 只放最终编译好的带标题 PDF，禁止把 `.typ`、`.md`、`.py` 放进 `papers/`。
 6. **绝对路径禁令与数据隔离**：一律使用仓库相对路径；个人记录、错题与复盘 PDF 全放 `profile/`（已被 `.gitignore` 忽略）。
 
+## 构建与维护约定
+
+- 试卷与解析均须有连续顶层题号（`*1.*` / `*10.（10 分）*`，解析亦可用 `*第 1 题*`）；构建前自动核对题号、题量和元数据，不接受运行时动态排题。
+- 新卷生成器保留在 `src/<卷目录>/generate.py`，相同输入应产生相同输出。参考百题生成器避免重复调用通用极限求解器；不要使用无界线程或进程池。
+- 构建默认对每套 `verify.py` 设置 120 秒超时；正式交付不得使用 `--skip-verify`。
+- 新增试卷后用 `python scripts/init_profile.py --refresh-papers` 追加台账，保留旧状态。`--force` 是完整重置，覆盖前自动备份到 `profile/backups/`。
+- PDF 文件名以 `meta.json` 与 `scripts/build_paper.py` 的 `paper_stem()` 为准；Markdown 指向同目录 `verify.py` 和 `../../papers/` 中的实际文件。
+
 ## 详细作业手册
 
 - 请完整阅读并按步骤执行：`.agents/skills/calculus-exam/SKILL.md`

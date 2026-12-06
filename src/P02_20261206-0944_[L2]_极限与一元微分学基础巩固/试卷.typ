@@ -16,7 +16,7 @@
 
 *1.* 当 $x -> 0$ 时，下列无穷小量中与 $x^2$ *等价*的是（　　）
 
-#h(1.5em) (A) $1 - cos x$ #h(2.5em) (B) $ln(1 + x^2) + x^3$ #h(2.5em) (C) $tan x - sin x$ #h(2.5em) (D) $e^x - 1 - x$
+#h(1.5em) (A) $1 - cos x$ #h(2.5em) (B) $ln(1 + x^2) + x^3$ #h(2.5em) (C) $tan x - sin x$ #h(2.5em) (D) $(e^x - 1 - x)/2$
 
 #v(0.4em)
 

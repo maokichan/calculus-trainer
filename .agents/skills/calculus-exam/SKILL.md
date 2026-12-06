@@ -49,9 +49,10 @@ description: >-
    - 若涉及凹凸性、拐点、渐近线，务必先看 `references/stewart_kaoyan_bridge.md`。
 2. 编写 `src/<folder>/verify.py`（参考 `.agents/skills/calculus-exam/examples/verify_template.py`）：
    - 每道计算/极限/积分/微分方程题都要有 `assert` 断言；
-   - 每道选择题必须断言 `len(set(选项值)) == 4`（杜绝等价选项）并验证干扰项错因；
+   - 每道选择题必须检查四项在题目语义下互不重复且正确项唯一，并验证干扰项错因。数值型可用 `len(set(选项值)) == 4`；无穷小型应比较各项主部，不能仅因它们相对目标的比值极限都为 0 就误判等价，参考 `verify_template.py`；
    - 证明题必须在 2–4 个具体测试函数上做数值校验。
 3. **运行检验**：执行 `python src/<folder>/verify.py`，**必须全部 PASS（退出码 0）**才可进入下一步。
+4. 百题生成器保留为 `src/<folder>/generate.py`，相同元数据与参数须可复现相同源码。对同族极限优先采用适用条件明确的代数消元或级数主部，避免反复调用通用 `sp.limit()` 或无界并发；构建对每套校验默认设置 120 秒超时。
 
 ---
 
@@ -77,6 +78,8 @@ description: >-
    - `试卷.typ`（开头 `#import "../../templates/exam_base.typ": exam_doc`）
    - `答案与解析.typ`（开头 `#import "../../templates/solution_base.typ": solution_doc`）
    - （可选同步保留 `试卷.md` 与 `答案与解析.md` 方便检索）
+   - （批量出题保留 `generate.py`，与 `verify.py` 分工：前者导出源码，后者仅检查，不得在校验时重写卷面。）
+   - 试卷与解析使用连续显式题号 `*1.*` / `*10.（10 分）*`，解析也可用 `*第 1 题*`。构建会核对两份源码的 `1..N` 题号与元数据题数；试卷模板必须显式传入 `question_count`，drill 解析模板也必须传入。Markdown 校验链接使用 `./verify.py`，PDF 指向 `../../papers/<stem>_试卷.pdf`。
 3. **运行统一编译命令**（自动复跑 `verify.py`、校验总分、编译双 PDF 到 `papers/` 并生成预览 PNG）：
    ```bash
    python scripts/build_paper.py --paper <ID> --preview-dir <scratch_dir>
@@ -84,6 +87,7 @@ description: >-
 4. **交付前最后检查（Gate Check）**：
    - 使用 `read_file` 至少查看 `exam/page_1.png` 与 `solution/page_1.png`，确认无方框乱码、无公式重叠、大括号显示正常、标题与时间戳正确；
    - **禁止向用户剧透答案**，交付时只给出 `papers/<ID>_<TIMESTAMP>_[<DIFF>]_<TITLE>_试卷.pdf` 路径与交卷提示。
+5. 新卷生成后运行 `python scripts/init_profile.py --refresh-papers` 追加个人台账，保留已有作答状态、勾选和备注；不要为添加新卷使用会完整重置档案的 `--force`。
 
 ---
 

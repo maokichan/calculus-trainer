@@ -7,6 +7,9 @@ immediately listed in the learner's blank progress ledger.
 import argparse
 import json
 from pathlib import Path
+import re
+import shutil
+import tempfile
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -42,13 +45,60 @@ def build_paper_rows(papers: list[dict]) -> str:
     return "\n".join(rows)
 
 
+def refresh_paper_ledger(content: str, papers: list[dict]) -> str:
+    """Append new papers without rewriting existing results or blueprint notes."""
+    lines = content.splitlines(keepends=True)
+    header = next((i for i, line in enumerate(lines) if line.startswith("| 卷号 |")), None)
+    if header is None or header + 1 >= len(lines) or not lines[header + 1].startswith("| :"):
+        raise ValueError("Cannot locate paper ledger table; existing file was left untouched")
+    end = header + 2
+    while end < len(lines) and lines[end].startswith("|"):
+        end += 1
+    existing = "".join(lines[header + 2:end])
+    additions = []
+    for paper in papers:
+        # Both the ID and batch timestamp identify a paper, including reused IDs.
+        pid = re.escape(paper["id"])
+        ts = paper.get("timestamp", "")
+        rows = [line for line in existing.splitlines() if re.match(rf"\| \*\*{pid}\*\* \|", line)]
+        if any(f"({ts or '无戳'})" in row for row in rows):
+            continue
+        additions.append(build_paper_rows([paper]) + "\n")
+    if not additions:
+        return content
+    kept = [line for line in lines[header + 2:end] if "暂无已生成试卷" not in line]
+    if kept and not kept[-1].endswith("\n"):
+        kept[-1] += "\n"
+    return "".join(lines[:header + 2] + kept + additions + lines[end:])
+
+
+def write_profile_files(files: dict[Path, str], profile_dir: Path, force: bool = False) -> None:
+    """Complete all backups before the first overwrite; abort if a backup fails."""
+    existing = [path for path in files if path.exists()]
+    if force and existing:
+        backup_root = profile_dir / "backups"
+        backup_root.mkdir(exist_ok=True)
+        backup_dir = Path(tempfile.mkdtemp(prefix="reset-", dir=backup_root))
+        for path in existing:
+            shutil.copy2(path, backup_dir / path.name)
+        print(f"[BACKUP] {backup_dir.relative_to(profile_dir)} ({len(existing)} files)")
+    for path, content in files.items():
+        if path.exists() and not force:
+            print(f"[SKIP] {path.name} already exists")
+            continue
+        path.write_text(content, encoding="utf-8")
+        print(f"[WRITE] {path.name}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Initialize personal calculus profile")
     parser.add_argument("--name", default="Learner", help="Learner nickname")
     parser.add_argument("--exam", default="考研数学一/二/三（仅微积分）", help="Target exam")
     parser.add_argument("--difficulty", default="L2", choices=["L1", "L2", "L3", "L4"])
     parser.add_argument("--textbook", default="Stewart《微积分》双卷本", help="Reference textbook")
-    parser.add_argument("--force", action="store_true", help="Overwrite existing profile files")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--force", action="store_true", help="Reset profile files after backing up all existing files")
+    mode.add_argument("--refresh-papers", action="store_true", help="Append new papers, preserving results and learning records")
     args = parser.parse_args()
 
     profile_dir = REPO_ROOT / "profile"
@@ -57,6 +107,16 @@ def main() -> int:
     reviews_dir.mkdir(parents=True, exist_ok=True)
 
     papers = load_papers(REPO_ROOT / "src")
+    if args.refresh_papers:
+        ledger = profile_dir / "试卷台账与母题蓝图.md"
+        if not ledger.exists():
+            parser.error("Initialize the profile before using --refresh-papers")
+        content = ledger.read_text(encoding="utf-8")
+        updated = refresh_paper_ledger(content, papers)
+        if updated != content:
+            ledger.write_text(updated, encoding="utf-8")
+        print("[OK] Paper ledger refreshed; existing results and learning records preserved.")
+        return 0
     blueprint_tpl = (REPO_ROOT / "references" / "blueprint_template.md").read_text(encoding="utf-8")
     blueprint_content = blueprint_tpl.replace("{{PAPER_ROWS}}", build_paper_rows(papers))
 
@@ -94,12 +154,7 @@ def main() -> int:
         ),
     }
 
-    for path, content in files.items():
-        if path.exists() and not args.force:
-            print(f"[SKIP] {path.relative_to(REPO_ROOT)} already exists (use --force to overwrite)")
-            continue
-        path.write_text(content, encoding="utf-8")
-        print(f"[WRITE] {path.relative_to(REPO_ROOT)}")
+    write_profile_files(files, profile_dir, force=args.force)
 
     print("\nProfile initialized cleanly.")
     return 0

@@ -85,12 +85,13 @@
     #set text(size: 9.8pt)
     #if paper_mode == "drill" [
       #grid(
-        columns: (1.1fr, 0.9fr, 1fr),
+        columns: (1fr, 1fr),
+        column-gutter: 12pt,
         row-gutter: 8pt,
         [*难度等级*：#difficulty（#difficulty_label）],
         [*题量规模*：共 #question_count 题],
         [*答对题数*：\_\_\_\_\_\_\_\_ / #question_count],
-        [*建议节奏*：每题约 1–3 分钟（共 #duration_minutes 分钟）],
+        [*建议总时长*：#duration_minutes 分钟],
         [*开始日期*：\_\_\_\_-\_\_\_\_-\_\_\_\_],
         [*实际耗时*：\_\_\_\_\_\_ 分钟],
       )

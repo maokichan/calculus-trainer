@@ -6,7 +6,6 @@ Verifies Python version, required packages, and Typst CJK + math rendering.
 import importlib
 from pathlib import Path
 import sys
-import tempfile
 
 REQUIRED_PACKAGES = [
     ("sympy", "SymPy symbolic verification"),
@@ -47,11 +46,14 @@ def main() -> int:
         'duration_minutes: 30, total_score: 10, question_count: 1)\n'
         '*1.* 计算 $display(lim_(x -> 0) (sin x)/x) = 1$。\n'
     )
-    with tempfile.TemporaryDirectory() as tmp:
-        pdf_file = Path(tmp) / "smoke.pdf"
-        typst.compile(smoke_typ.encode("utf-8"), output=str(pdf_file), root=str(repo_root))
-        size = pdf_file.stat().st_size
-        print(f"  [OK] Typst smoke PDF compiled ({size} bytes)")
+    try:
+        # No filesystem output is needed for this smoke test, even when TEMP is read-only.
+        pdf = typst.compile(smoke_typ.encode("utf-8"), root=str(repo_root))
+    except Exception as exc:
+        print(f"  [FAIL] Typst smoke compilation failed: {exc}")
+        print("         Dependencies are installed. Check template access and available CJK fonts.")
+        return 2
+    print(f"  [OK] Typst smoke PDF compiled in memory ({len(pdf)} bytes)")
 
     print("\nAll checks passed. Ready to study!")
     return 0
