@@ -1,0 +1,12 @@
+# 个人学习记录、本地规划与交卷区（不随仓库分发，保证克隆即干净）
+profile/
+submissions/
+TODO.md
+
+# Python 与临时产物
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.tmp.png
+*.tmp.pdf

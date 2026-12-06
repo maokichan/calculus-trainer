@@ -1,0 +1,12 @@
+{
+  "id": "P01",
+  "timestamp": "20261206-0642",
+  "title": "极限与一元微分学综合",
+  "paper_mode": "exam",
+  "difficulty": "L3",
+  "difficulty_label": "考研标准强化",
+  "duration_minutes": 120,
+  "total_score": 100,
+  "question_scores": [5, 5, 5, 5, 5, 5, 5, 5, 5, 10, 11, 11, 12, 11],
+  "aku_tags": ["M1.2", "M1.4", "M1.5", "M1.6", "M2.1", "M2.2", "M2.3", "M2.4", "M2.5", "M2.6", "M2.7"]
+}
